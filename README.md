@@ -81,7 +81,8 @@ Successful signup/login -> public/auth-client.js -> /spaces
 
 Authenticated requests and status
 Browser cookie -> express-session verifies signature -> connect-mongo loads session
-req.session.userId and req.session.role -> downstream routes/controllers
+Session middleware in app.js runs before routes/auth.js and routes/spaces.js
+controllers/spacesController.js -> passes session userId and role to services/spacesService.js
 public/auth-client.js -> GET /auth/me -> authController.js -> usersRepository.js -> User model
 User JSON -> account status in views/partials/auth-status.ejs
 
@@ -90,13 +91,23 @@ Log out button -> JSON POST /auth/logout -> authController.js
 Controller -> destroy MongoDB session + clear cookie -> 204
 public/auth-client.js -> /auth/login; later GET /auth/me -> 401
 
-GET /spaces
+Admin account creation (terminal only)
+npm run create-admin -> scripts/createAdmin.js -> prompt for name, email and hidden password
+scripts/createAdmin.js -> config/database.js -> connect to MongoDB
+scripts/createAdmin.js -> services/authService.js createAdmin -> validate -> bcrypt.hash
+  -> repositories/usersRepository.js createAdmin (role: admin) -> models/User.js -> MongoDB users
+scripts/createAdmin.js -> disconnect from MongoDB; admin can use the normal login form
+
+GET /spaces and GET /spaces/:id (public)
 Browser -> Router -> Controller -> Service -> Repository -> Space model (models/Space.js) -> MongoDB
 MongoDB -> Space model (models/Space.js) -> Repository -> Service -> Controller -> EJS page -> Browser
 
 POST /spaces through HTMX
-Form (hx-post) -> HTMX -> URL-encoded body -> Router -> Controller
-Controller -> Service (validation) -> Repository -> MongoDB
+Form (hx-post) -> HTMX -> URL-encoded body -> routes/spaces.js POST /
+  -> middleware/requireLogin.js requireLogin (no session userId -> 401 JSON)
+  -> controllers/spacesController.js create -> services/spacesService.js createSpace
+  -> validate and set owner from session userId -> repositories/spacesRepository.js createSpace
+  -> models/Space.js -> MongoDB
 MongoDB -> Repository -> Service -> Controller -> EJS partial (201 HTML)
 HTMX -> insert partial into #space-list without a page reload
 
@@ -107,10 +118,26 @@ HTMX -> swap error partial into #form-error
 Connection failure -> htmx:sendError -> app.js -> #form-error
 
 POST /spaces for JSON API clients
-JSON body -> express.json() -> same Router -> Controller -> Service
+JSON body -> express.json() -> routes/spaces.js POST /
+  -> middleware/requireLogin.js requireLogin (no session userId -> 401 JSON)
+  -> same controller, service and repository flow as above
 POST requests without HX-Request receive JSON success or error responses
 Unhandled route errors -> asyncHandler -> error middleware -> JSON error
 Malformed JSON -> error middleware -> 400 JSON
+
+PATCH /spaces/:id and DELETE /spaces/:id
+Request -> routes/spaces.js PATCH /:id or DELETE /:id
+  -> middleware/requireLogin.js requireLogin (no session userId -> 401 JSON)
+  -> controllers/spacesController.js update or remove (passes session userId and role)
+  -> services/spacesService.js:
+       updateSpace or deleteSpace -> repositories/spacesRepository.js findById
+         -> models/Space.js -> MongoDB -> existing space (missing -> 404)
+       -> isOwnerOrAdmin(space, user) inside this service
+            owner matches user._id OR user.role is admin -> allowed
+            otherwise -> 403 -> Controller -> JSON error
+       -> PATCH: validate allowed fields (excluding owner) -> Repository updateById
+       -> DELETE: Repository removeById
+  -> models/Space.js -> MongoDB -> Repository -> Service -> Controller -> 200 JSON
 
 Tests
 Jest unit tests -> Service -> Mocked repository (no MongoDB connection)
