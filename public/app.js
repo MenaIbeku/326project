@@ -21,6 +21,10 @@ form.addEventListener('htmx:afterRequest', (event) => {
     form.reset();
   } else if (status === 401) {
     document.getElementById('form-error').textContent = 'Please log in to add a study space.';
+  } else if (status >= 400 && event.detail.xhr.getResponseHeader('HX-Retarget') !== '#form-error') {
+    document.getElementById('form-error').textContent = status === 413
+      ? 'Your submission is too large. Shorten the entries and try again.'
+      : 'Could not save the study space. Please try again.';
   }
 });
 
