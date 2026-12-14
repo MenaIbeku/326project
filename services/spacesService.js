@@ -7,7 +7,7 @@ function failure(status, message) {
   };
 }
 
-function isOwnerOrAdmin(space, user) {
+export function isOwnerOrAdmin(space, user) {
   if (!user?._id) return false;
 
   return (

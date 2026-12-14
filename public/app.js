@@ -32,3 +32,30 @@ form.addEventListener('htmx:sendError', () => {
   document.getElementById('form-error').textContent =
     'Could not reach the server. Please check your connection and try again.';
 });
+
+const spaceList = document.getElementById('space-list');
+
+spaceList.addEventListener('htmx:beforeSwap', (event) => {
+  const card = event.target;
+  if (!card.matches('li') || !event.detail.shouldSwap || !card.contains(document.activeElement)) return;
+
+  // Keep keyboard focus in the list when the active card is removed.
+  const next = card.nextElementSibling?.querySelector('a');
+  const previous = card.previousElementSibling?.querySelector('a');
+  (next || previous || submitButton).focus();
+});
+
+spaceList.addEventListener('htmx:afterRequest', (event) => {
+  if (!event.target.matches('[hx-delete]')) return;
+  const { status } = event.detail.xhr;
+  if (status === 200) return;
+
+  const messages = {
+    0: 'Check your connection and refresh to see if the space was deleted.',
+    401: 'Please log in to delete this study space.',
+    403: 'Only the owner or an administrator can delete this study space.',
+    404: 'This study space no longer exists. Refresh the page to update the list.'
+  };
+  event.target.closest('li').querySelector('[role="alert"]').textContent =
+    messages[status] || 'Could not delete this study space. Please try again.';
+});
