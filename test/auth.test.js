@@ -190,6 +190,34 @@ describe("authentication", () => {
     assert.deepEqual(await result.json(), { message: "Study space deleted successfully." });
   });
 
+  it("renders and saves library-sized capacities through the HTMX form", async () => {
+    const { cookie } = await request("/auth/signup", account);
+    const url = baseUrl + "/spaces";
+    const page = await (await fetch(url)).text();
+    assert.match(page, /id="capacity-slider"[^>]*max="1001"/);
+    assert.match(page, /name="capacity"[^>]*min="1"[^>]*step="1"/);
+
+    const submit = capacity => fetch(url, {
+      method: "POST",
+      headers: { Cookie: cookie, "HX-Request": "true" },
+      body: new URLSearchParams({ name: "Library", location: "Campus", noiseLevel: "Quiet", capacity }),
+    });
+    const invalid = await submit("0");
+    assert.equal(invalid.status, 400);
+    assert.equal(invalid.headers.get("HX-Retarget"), "#form-error");
+    assert.match(await invalid.text(), /positive whole number/);
+
+    for (const [capacity, label] of [["350", "350"], ["1000", "1,000"], ["1001", "1,000+"], ["2500", "1,000+"]]) {
+      const created = await submit(capacity);
+      assert.equal(created.status, 201);
+      const card = await created.text();
+      assert.ok(card.includes(`${label} people`));
+      const path = card.match(/href="(\/spaces\/[a-f0-9]{24})"/)[1];
+      const detail = await fetch(baseUrl + path);
+      assert.ok((await detail.text()).includes(`Capacity: ${label} people`));
+    }
+  });
+
   it("rejects incorrect passwords and unknown users", async () => {
     await authService.signup(account);
     const wrong = await request("/auth/login", { ...account, password: "wrong password" });

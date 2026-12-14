@@ -2,6 +2,9 @@
   <h3 class="text-lg font-semibold"><a href="/spaces/<%= space._id %>" class="text-teal-700"><%= space.name %></a></h3>
   <p class="mt-1 text-sm text-slate-600"><%= space.location %></p>
   <p class="mt-4 text-sm text-slate-700"><span class="font-medium">Noise level:</span> <%= space.noiseLevel %></p>
+  <% if (space.capacity != null) { %>
+    <p class="mt-1 text-sm text-slate-700"><span class="font-medium">Capacity:</span> <%= space.capacity > 1000 ? '1,000+' : space.capacity.toLocaleString('en-US') %> <%= space.capacity === 1 ? 'person' : 'people' %></p>
+  <% } %>
   <% if (space.groupFriendly) { %>
     <p class="mt-1 text-sm font-medium text-teal-700">Group friendly</p>
   <% } %>
