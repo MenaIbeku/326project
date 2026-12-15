@@ -152,7 +152,7 @@ describe("createSpace", () => {
     });
   });
 
-  test.each([1, 5, 10])(
+  test.each([1, 5, 10, 11, 350, 1000, 1001, 2500])(
     "accepts valid capacity %i",
     async (capacity) => {
       mockCreateSpace.mockResolvedValue(validSpace);
@@ -188,7 +188,7 @@ describe("createSpace", () => {
     });
   });
 
-  test.each([0, 11, -1, 2.5, "abc", "", null])(
+  test.each([0, Number.MAX_SAFE_INTEGER + 1, -1, 2.5, "abc", "", null, true])(
     "rejects invalid capacity %s",
     async (capacity) => {
       const result = await createSpace(
@@ -334,6 +334,25 @@ describe("Sprint 4: update authorization", () => {
       "space1",
       { name: "Admin Update" }
     );
+  });
+
+  test.each(["350", "1000", "1001", "2500"])("updates capacity to %s people", async (capacity) => {
+    mockFindById.mockResolvedValue(existingSpace);
+    mockUpdateById.mockResolvedValue({ ...existingSpace, capacity: Number(capacity) });
+
+    const result = await updateSpace("space1", { capacity }, owner);
+
+    expect(result.ok).toBe(true);
+    expect(mockUpdateById).toHaveBeenCalledWith("space1", { capacity: Number(capacity) });
+  });
+
+  test.each([0, Number.MAX_SAFE_INTEGER + 1, 1.5])("rejects capacity updates to %s", async (capacity) => {
+    mockFindById.mockResolvedValue(existingSpace);
+
+    const result = await updateSpace("space1", { capacity }, owner);
+
+    expect(result.error.status).toBe(400);
+    expect(mockUpdateById).not.toHaveBeenCalled();
   });
 
   test("prevents changing the owner through updates", async () => {

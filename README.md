@@ -36,6 +36,7 @@ The form collects:
 - name
 - location
 - noise level
+- optional capacity (type a positive whole number or use the slider, whose last stop represents more than 1,000 people). Listings show counts above 1,000 as 1,000+.
 - whether the space is group friendly
 
 When the form is submitted, HTMX sends a POST request to `/spaces`. The service validates the input and the repository saves the space to MongoDB. The controller returns an EJS list-item partial, which HTMX inserts at the top of the list without reloading the page. Validation errors appear below the form, and a successful submission resets the fields.

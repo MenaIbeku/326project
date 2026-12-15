@@ -34,6 +34,15 @@
               <label for="noiseLevel" class="mb-1.5 block text-sm font-medium">Noise level</label>
               <input id="noiseLevel" name="noiseLevel" type="text" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5">
             </div>
+            <div>
+              <label for="capacity" class="mb-1.5 block text-sm font-medium">Capacity (optional, 1–1,000+ people)</label>
+              <div class="flex items-center gap-3">
+                <input id="capacity-slider" type="range" min="0" max="1001" value="0"
+                  aria-label="Adjust capacity" aria-valuetext="Not specified" class="min-w-0 w-full accent-teal-700">
+                <input id="capacity" name="capacity" type="number" min="1" step="1"
+                  class="w-24 shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2.5">
+              </div>
+            </div>
             <label for="groupFriendly" class="flex items-center gap-3 text-sm font-medium">
               <input id="groupFriendly" name="groupFriendly" type="checkbox" class="h-4 w-4 shrink-0 accent-teal-700">
               Group friendly

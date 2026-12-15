@@ -7,6 +7,10 @@ function authenticatedUser(req) {
   };
 }
 
+function spaceCard(space, user) {
+  return { ...space, canDelete: spacesService.isOwnerOrAdmin(space, user) };
+}
+
 function sendServiceError(res, result) {
   return res.status(result.error.status).json({
     error: result.error.message
@@ -15,10 +19,11 @@ function sendServiceError(res, result) {
 
 export async function index(req, res) {
   const spaces = await spacesService.listSpaces();
+  const user = authenticatedUser(req);
 
   return res.status(200).render("spaces", {
     title: "Study Spaces",
-    spaces
+    spaces: spaces.map(space => spaceCard(space, user))
   });
 }
 
@@ -42,6 +47,7 @@ export async function show(req, res) {
 
 export async function create(req, res) {
   const isHtmx = req.get("HX-Request") === "true";
+  const user = authenticatedUser(req);
 
   const data = isHtmx
     ? {
@@ -51,10 +57,7 @@ export async function create(req, res) {
     : req.body;
 
   try {
-    const result = await spacesService.createSpace(
-      data,
-      authenticatedUser(req)
-    );
+    const result = await spacesService.createSpace(data, user);
 
     if (!result.ok) {
       if (isHtmx) {
@@ -71,7 +74,7 @@ export async function create(req, res) {
 
     if (isHtmx) {
       return res.status(201).render("partials/space", {
-        space: result.value
+        space: spaceCard(result.value, user)
       });
     }
 

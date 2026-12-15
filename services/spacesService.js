@@ -1,5 +1,13 @@
 import * as spacesRepository from "../repositories/spacesRepository.js";
 
+const CAPACITY_ERROR = "Capacity must be a positive whole number.";
+
+function validCapacity(value) {
+  if (typeof value !== "number" && typeof value !== "string") return false;
+  const capacity = Number(value);
+  return Number.isSafeInteger(capacity) && capacity >= 1;
+}
+
 function failure(status, message) {
   return {
     ok: false,
@@ -7,7 +15,7 @@ function failure(status, message) {
   };
 }
 
-function isOwnerOrAdmin(space, user) {
+export function isOwnerOrAdmin(space, user) {
   if (!user?._id) return false;
 
   return (
@@ -69,22 +77,8 @@ export async function createSpace(data, user) {
   };
 
   if (data?.capacity !== undefined) {
-    const capacity = Number(data.capacity);
-
-    if (
-      data.capacity === null ||
-      String(data.capacity).trim() === "" ||
-      !Number.isInteger(capacity) ||
-      capacity < 1 ||
-      capacity > 10
-    ) {
-      return failure(
-        400,
-        "Capacity must be a whole number between 1 and 10."
-      );
-    }
-
-    spaceData.capacity = capacity;
+    if (!validCapacity(data.capacity)) return failure(400, CAPACITY_ERROR);
+    spaceData.capacity = Number(data.capacity);
   }
 
   const newSpace = await spacesRepository.createSpace(spaceData);
@@ -152,22 +146,8 @@ export async function updateSpace(id, data, user) {
   }
 
   if ("capacity" in updates) {
-    const capacity = Number(updates.capacity);
-
-    if (
-      updates.capacity === null ||
-      String(updates.capacity).trim() === "" ||
-      !Number.isInteger(capacity) ||
-      capacity < 1 ||
-      capacity > 10
-    ) {
-      return failure(
-        400,
-        "Capacity must be a whole number between 1 and 10."
-      );
-    }
-
-    updates.capacity = capacity;
+    if (!validCapacity(updates.capacity)) return failure(400, CAPACITY_ERROR);
+    updates.capacity = Number(updates.capacity);
   }
 
   const updatedSpace = await spacesRepository.updateById(

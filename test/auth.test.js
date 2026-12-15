@@ -138,6 +138,86 @@ describe("authentication", () => {
     assert.match(await spaces.text(), /id="auth-status"/);
   });
 
+  it("renders delete controls for owners and admins and enforces permissions on DELETE", async () => {
+    const owner = await request("/auth/signup", account);
+    const other = await request("/auth/signup", { ...account, email: "other@example.com" });
+    const adminAccount = { ...account, email: "admin@example.com" };
+    await authService.createAdmin(adminAccount);
+    const admin = await request("/auth/login", adminAccount);
+
+    const space = { name: "Library", location: "Campus", noiseLevel: "Quiet" };
+    const created = await fetch(baseUrl + "/spaces", {
+      method: "POST",
+      headers: { Cookie: owner.cookie, "HX-Request": "true" },
+      body: new URLSearchParams(space),
+    });
+    assert.equal(created.status, 201);
+    const card = await created.text();
+    assert.match(card, /hx-confirm="/);
+    assert.match(card, /hx-target="closest li"/);
+    assert.match(card, /hx-swap="delete"/);
+    const path = card.match(/hx-delete="([^"]+)"/)?.[1];
+    assert.match(path, /^\/spaces\/[a-f0-9]{24}$/);
+
+    async function list(cookie) {
+      const response = await fetch(baseUrl + "/spaces", { headers: { Cookie: cookie } });
+      assert.equal(response.status, 200);
+      return response.text();
+    }
+    for (const cookie of ["", other.cookie]) {
+      assert.doesNotMatch(await list(cookie), /hx-delete=/);
+      const denied = await fetch(baseUrl + path, {
+        method: "DELETE", headers: { Cookie: cookie, "HX-Request": "true" },
+      });
+      assert.equal(denied.status, cookie ? 403 : 401);
+    }
+    for (const cookie of [owner.cookie, admin.cookie]) {
+      assert.ok((await list(cookie)).includes(`hx-delete="${path}"`));
+    }
+    const deleted = await fetch(baseUrl + path, {
+      method: "DELETE", headers: { Cookie: owner.cookie, "HX-Request": "true" },
+    });
+    assert.equal(deleted.status, 200);
+    assert.ok(!(await list(owner.cookie)).includes(path));
+
+    const json = await request("/spaces", space, owner.cookie);
+    assert.equal(json.status, 201);
+    assert.equal(json.body.canDelete, undefined);
+    const result = await fetch(baseUrl + "/spaces/" + json.body._id, {
+      method: "DELETE", headers: { Cookie: admin.cookie },
+    });
+    assert.equal(result.status, 200);
+    assert.deepEqual(await result.json(), { message: "Study space deleted successfully." });
+  });
+
+  it("renders and saves library-sized capacities through the HTMX form", async () => {
+    const { cookie } = await request("/auth/signup", account);
+    const url = baseUrl + "/spaces";
+    const page = await (await fetch(url)).text();
+    assert.match(page, /id="capacity-slider"[^>]*max="1001"/);
+    assert.match(page, /name="capacity"[^>]*min="1"[^>]*step="1"/);
+
+    const submit = capacity => fetch(url, {
+      method: "POST",
+      headers: { Cookie: cookie, "HX-Request": "true" },
+      body: new URLSearchParams({ name: "Library", location: "Campus", noiseLevel: "Quiet", capacity }),
+    });
+    const invalid = await submit("0");
+    assert.equal(invalid.status, 400);
+    assert.equal(invalid.headers.get("HX-Retarget"), "#form-error");
+    assert.match(await invalid.text(), /positive whole number/);
+
+    for (const [capacity, label] of [["350", "350"], ["1000", "1,000"], ["1001", "1,000+"], ["2500", "1,000+"]]) {
+      const created = await submit(capacity);
+      assert.equal(created.status, 201);
+      const card = await created.text();
+      assert.ok(card.includes(`${label} people`));
+      const path = card.match(/href="(\/spaces\/[a-f0-9]{24})"/)[1];
+      const detail = await fetch(baseUrl + path);
+      assert.ok((await detail.text()).includes(`Capacity: ${label} people`));
+    }
+  });
+
   it("rejects incorrect passwords and unknown users", async () => {
     await authService.signup(account);
     const wrong = await request("/auth/login", { ...account, password: "wrong password" });
