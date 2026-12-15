@@ -6,7 +6,6 @@ const spaceSchema = new mongoose.Schema(
     location: { type: String, required: true },
     noiseLevel: { type: String, required: true },
     groupFriendly: { type: Boolean, default: false },
-    isAvailable: { type: Boolean, default: true },
     capacity: { type: Number },
     owner: {type: mongoose.Schema.Types.ObjectId, ref: "User", required:true}
   },

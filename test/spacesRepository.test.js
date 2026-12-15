@@ -37,7 +37,7 @@ describe("spaces repository with MongoDB", () => {
 
     assert.equal(created.name, sampleSpace.name);
     assert.equal(String(created.owner), String(sampleSpace.owner));
-    assert.equal(created.isAvailable, true);
+    assert.equal(created.isAvailable, undefined);
     assert.ok(created.createdAt instanceof Date);
     assert.ok(created.updatedAt instanceof Date);
     assert.equal(created.save, undefined);
@@ -53,19 +53,19 @@ describe("spaces repository with MongoDB", () => {
     assert.equal(found.save, undefined);
 
     const updated = await repository.updateById(id, {
-      isAvailable: false,
+      groupFriendly: false,
     });
 
-    assert.equal(updated.isAvailable, false);
+    assert.equal(updated.groupFriendly, false);
     assert.equal(String(updated._id), id);
     assert.equal(
-      (await repository.findById(id)).isAvailable,
+      (await repository.findById(id)).groupFriendly,
       false
     );
 
     const removed = await repository.removeById(id);
     assert.equal(String(removed._id), id);
-    assert.equal(removed.isAvailable, false);
+    assert.equal(removed.groupFriendly, false);
     assert.equal(removed.save, undefined);
     assert.equal(await repository.findById(id), null);
     assert.deepEqual(await repository.getAll(), []);
@@ -89,7 +89,6 @@ describe("spaces repository with MongoDB", () => {
     assert.equal(saved.name, sampleSpace.name);
     assert.equal(saved.location, sampleSpace.location);
     assert.equal(saved.noiseLevel, sampleSpace.noiseLevel);
-    assert.equal(saved.isAvailable, true);
     assert.equal(String(saved.owner), String(sampleSpace.owner));
     assert.equal(String(saved._id), String(created._id));
     assert.deepEqual(saved.createdAt, created.createdAt);
@@ -108,6 +107,7 @@ describe("spaces repository with MongoDB", () => {
         updatedAt: new Date(0),
         __v: 99,
         unexpectedField: "discard me",
+        isAvailable: false,
         $unset: { noiseLevel: "" },
       }
     );
@@ -125,6 +125,7 @@ describe("spaces repository with MongoDB", () => {
     assert.notEqual(saved.updatedAt.getTime(), 0);
     assert.equal(saved.__v, created.__v);
     assert.equal(saved.unexpectedField, undefined);
+    assert.equal(saved.isAvailable, undefined);
   });
 
   it("rejects malformed IDs consistently", async () => {

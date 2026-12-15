@@ -18,7 +18,6 @@ export async function createSpace({
   location,
   noiseLevel,
   groupFriendly,
-  isAvailable,
   capacity,
   owner
 }) {
@@ -27,7 +26,6 @@ export async function createSpace({
     location,
     noiseLevel,
     groupFriendly,
-    isAvailable,
     capacity,
     owner
   });
@@ -49,7 +47,6 @@ export async function updateById(id, changes) {
     "location",
     "noiseLevel",
     "groupFriendly",
-    "isAvailable",
     "capacity"
   ];
 

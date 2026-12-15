@@ -112,7 +112,6 @@ export async function updateSpace(id, data, user) {
     "location",
     "noiseLevel",
     "groupFriendly",
-    "isAvailable",
     "capacity"
   ];
 
@@ -139,11 +138,10 @@ export async function updateSpace(id, data, user) {
     }
   }
 
-  for (const field of ["groupFriendly", "isAvailable"]) {
-    if (field in updates && typeof updates[field] !== "boolean") {
-      return failure(400, `${field} must be true or false.`);
-    }
-  }
+  if ("groupFriendly" in updates &&
+    typeof updates.groupFriendly !== "boolean") {
+  return failure(400, "groupFriendly must be true or false.");
+}
 
   if ("capacity" in updates) {
     if (!validCapacity(updates.capacity)) return failure(400, CAPACITY_ERROR);
