@@ -21,7 +21,7 @@ test("a space preserves its fields and receives storage defaults", async () => {
   assert.equal(space.noiseLevel, "quiet");
   assert.equal(String(space.owner), String(owner));
   assert.equal(space.groupFriendly, false);
-  assert.equal(space.isAvailable, true);
+  assert.equal(space.isAvailable, undefined);
   assert.ok(space._id);
 });
 
@@ -52,7 +52,7 @@ test("explicit values override defaults and unknown fields are not stored", asyn
 
   assert.equal(space.noiseLevel, "moderate");
   assert.equal(space.groupFriendly, true);
-  assert.equal(space.isAvailable, false);
+  assert.equal(space.toObject().isAvailable, undefined);
   assert.equal(String(space.owner), String(owner));
   assert.equal(space.toObject().unexpectedField, undefined);
 });

@@ -427,3 +427,66 @@ describe("Sprint 4: delete authorization", () => {
     expect(mockRemoveById).not.toHaveBeenCalled();
   });
 });
+
+describe("Sprint 5: removed availability field", () => {
+  test("ignores isAvailable during space creation", async () => {
+    const createdSpace = {
+      ...validSpace,
+      owner: owner._id
+    };
+
+    mockCreateSpace.mockResolvedValue(createdSpace);
+
+    const result = await createSpace(
+      {
+        ...validSpace,
+        isAvailable: false
+      },
+      owner
+    );
+
+    expect(result.ok).toBe(true);
+    expect(mockCreateSpace).toHaveBeenCalledWith({
+      ...validSpace,
+      owner: owner._id
+    });
+  });
+
+  test("rejects updates containing only isAvailable", async () => {
+    mockFindById.mockResolvedValue(existingSpace);
+
+    const result = await updateSpace(
+      "space1",
+      { isAvailable: false },
+      owner
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.error.status).toBe(400);
+    expect(mockUpdateById).not.toHaveBeenCalled();
+  });
+
+  test("ignores isAvailable alongside valid update fields", async () => {
+    mockFindById.mockResolvedValue(existingSpace);
+
+    mockUpdateById.mockResolvedValue({
+      ...existingSpace,
+      name: "Updated Room"
+    });
+
+    const result = await updateSpace(
+      "space1",
+      {
+        name: "Updated Room",
+        isAvailable: false
+      },
+      owner
+    );
+
+    expect(result.ok).toBe(true);
+    expect(mockUpdateById).toHaveBeenCalledWith(
+      "space1",
+      { name: "Updated Room" }
+    );
+  });
+});

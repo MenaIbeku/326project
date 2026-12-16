@@ -17,7 +17,7 @@
 
 ## Project Domain
 
-1. Study Space Finder is an app that helps students locate open study spaces on campus in real time.
+1. Study Space Finder is an app that helps students discover study spaces on campus based on their location, noise level, capacity, and suitability for group study.
 
 2. It's built for any student trying to find a quiet room, library seat, or common area to work between classes.
 
@@ -163,7 +163,7 @@ For Sprint 3, I decided to use Jest's unstable_mockModule to mock our repository
 For Sprint 4, I decided to implement ownership-based authorization in the service layer to ensure that only the creator of a study-space listing or an admin can edit or delete it. An alternative would have been to handle authorization directly in the controllers, but that would duplicate logic across routes and make testing more difficult. Keeping authorization in the service layer allows us to enforce permissions consistently and test them independently using Jest with mocked repositories, making the code more secure, maintainable, and easier to debug.
 
 **Alexander Genov:** ...
-I kept the databases separate into speacesRepository.js, with listSpaces() and createSpace() providing the access to stored study spaces. This in turn keeps the storage code seapare from request handling and validation so that database changes are much easier to maintain. Mongoose was the schema I used to define the fields and defaults, and I returned plain objects so that the service layer can use results without having to depend on Mongoose Documents. For sprint 3 I chose findByIdAndUpdate to update the individual study spaces, an alternative would be to retireve the spacew with the findbyID and modify the mongoose document and call save() after. I rather decided to directly update in this case since it avoids a separate read and does the changes in one databse operation. Changing one room availability should only update the specific room at hand and saving the whole list would read and write unrelated spaces and could overwrite another users changes if said list is outdated. The implementation we decided on only selects the record's allowed fields and the integration tests verify that the ID and unchanged fields remain preserved.
+I kept the databases separate into spacesRepository.js, with listSpaces() and createSpace() providing the access to stored study spaces. This in turn keeps the storage code separate from request handling and validation so that database changes are much easier to maintain. Mongoose was the schema I used to define the fields and defaults, and I returned plain objects so that the service layer can use results without having to depend on Mongoose Documents. For sprint 3 I chose findByIdAndUpdate to update the individual study spaces, an alternative would be to retrieve the space with the findbyID and modify the mongoose document and call save() after. I rather decided to directly update in this case since it avoids a separate read and does the changes in one database operation. Updating a study space should only modify the specific record. Saving the entire list would unnecessarily read and write unrelated spaces and could overwrite another user's changes if the list is outdated. The implementation we decided on only selects the record's allowed fields and the integration tests verify that the ID and unchanged fields remain preserved.
 
 
 
@@ -239,7 +239,7 @@ Use the port from `.env` if you changed `PORT`. The `/` route only displays the 
 - `models/Space.js`: defines the storage schema.
 - `repositories/spacesRepository.js`: reads, creates, updates, and deletes records.
 
-The schema requires `name`, `location`, and `noiseLevel` strings, as well as an `owner` field that references the authenticated user's MongoDB ID. It also stores `groupFriendly` (boolean, default `false`), `isAvailable` (boolean, default `true`), and optional `capacity` (number). MongoDB supplies `_id`; Mongoose supplies `createdAt` and `updatedAt`.
+The schema requires `name`, `location`, and `noiseLevel` strings, as well as an `owner` field that references the authenticated user's MongoDB ID. It also stores `groupFriendly` (boolean, default `false`) and optional `capacity` (number). MongoDB supplies `_id`; Mongoose supplies `createdAt` and `updatedAt`.
 
 | Repository method | Result |
 |---|---|
@@ -249,8 +249,7 @@ The schema requires `name`, `location`, and `noiseLevel` strings, as well as an 
 | `updateById(id, changes)` | The updated plain object, or `null` if the record is missing. |
 | `removeById(id)` | The deleted plain object, or `null` if the record is missing. |
 
-Per-record methods accept MongoDB ObjectIds or their 24-character hexadecimal strings and reject malformed IDs. Updates allow only the editable schema fields and run schema validation. The service handles business-rule validation; the repository handles storage. The browser supports listing, creating, and viewing individual spaces. Update and delete operations are available through the protected
-PATCH and DELETE `/spaces/:id` routes. Only the listing owner or an admin can perform these operations, as enforced by the service-layer authorization checks.
+Per-record methods accept MongoDB ObjectIds or their 24-character hexadecimal strings and reject malformed IDs. Updates allow only the editable schema fields and run schema validation. The service handles business-rule validation; the repository handles storage. The browser supports listing, creating, viewing, and deleting individual study spaces. Update and delete operations are supported through the protected PATCH and DELETE `/spaces/:id` routes, respectively. Only the listing owner or an admin can perform these operations, as enforced by the service-layer authorization checks. Deletion is supported directly through the browser interface, while updates are supported through the API.
 
 The service calls the repository, for example:
 
