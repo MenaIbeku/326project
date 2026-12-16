@@ -29,7 +29,7 @@
 
 ## Study Space Feature
 
-Users can add a study space from the `/spaces` page.
+Signed-in users can add a study space from the `/spaces` page.
 
 The form collects:
 
@@ -67,7 +67,7 @@ curl -i http://localhost:3000/health
 ```text
 Database connection at startup
 server.js -> config/database.js -> mongoose.connect(MONGODB_URI) -> MongoDB
-Connection succeeds -> server starts listening
+Connection succeeds -> initialize User indexes and session expiry index -> server starts listening
 
 Authentication (Alex)
 GET /auth/signup or /auth/login -> routes/auth.js -> views/auth.ejs -> Browser
@@ -104,6 +104,7 @@ Browser -> Router -> Controller -> Service -> Repository -> Space model (models/
 MongoDB -> Space model (models/Space.js) -> Repository -> Service -> Controller -> EJS page -> Browser
 
 POST /spaces through HTMX
+Capacity controls -> public/app.js -> omit unspecified capacity; slider's last stop submits 1001
 Form (hx-post) -> HTMX -> URL-encoded body -> routes/spaces.js POST /
   -> middleware/requireLogin.js requireLogin (no session userId -> 401 JSON)
   -> controllers/spacesController.js create -> services/spacesService.js createSpace
@@ -116,7 +117,8 @@ HTMX error handling
 Invalid input -> Service -> Controller -> error partial (400 HTML)
 Database write failure -> Controller -> error partial (500 HTML)
 HTMX -> swap error partial into #form-error
-Connection failure -> htmx:sendError -> app.js -> #form-error
+Connection failure -> htmx:sendError -> public/app.js -> #form-error
+Login required (401 JSON) or oversized body (413 JSON) -> public/app.js -> #form-error
 
 POST /spaces for JSON API clients
 JSON body -> express.json() -> routes/spaces.js POST /
@@ -139,6 +141,11 @@ Request -> routes/spaces.js PATCH /:id or DELETE /:id
        -> PATCH: validate allowed fields (excluding owner) -> Repository updateById
        -> DELETE: Repository removeById
   -> models/Space.js -> MongoDB -> Repository -> Service -> Controller -> 200 JSON
+
+Browser deletion
+Delete button (owners/admins only) -> confirmation -> HTMX DELETE /spaces/:id -> authorization flow above
+Successful 200 JSON -> hx-swap="delete" removes the card without reloading
+public/app.js -> move keyboard focus after deletion; show request errors beside the Delete button
 
 Tests
 Jest unit tests -> Service -> Mocked repository (no MongoDB connection)
@@ -193,7 +200,7 @@ cd 326project
 
 Make sure Node.js 22.16 or newer and npm are installed on your computer.
 
-Copy the example config, start the container's MongoDB service install dependency.
+Copy the example config, start the container's MongoDB service, and install dependencies.
 
 ```sh
 cp .env.example .env
@@ -201,7 +208,9 @@ dc-up mongo
 npm install
 ```
 
-the example confid connects to the dev container's `mongo` service and `devdb` database. Keep `.env` out of Git. `PORT` defaults to `3000`.
+The example config connects to the dev container's `mongo` service and `devdb` database. Keep `.env` out of Git. `PORT` defaults to `3000`.
+
+Outside the course dev container, start your own MongoDB server instead of using `dc-up mongo` and update `MONGODB_URI` in `.env`. For a local server without authentication, use `mongodb://127.0.0.1:27017/study_spaces`. Keep an existing `.env` rather than copying over it.
 
 Generate a session secret and paste its output into `SESSION_SECRET` in `.env`:
 
@@ -213,6 +222,7 @@ Keep this secret private and stable across restarts and app instances. The serve
 requires at least 32 bytes. it does not provide a fallback secret. Changing it
 invalidates existing session cookies. Use `NODE_ENV=development` for local HTTP.
 In production, set `NODE_ENV=production` and serve the app over HTTPS.
+Set `TRUST_PROXY=1` only if HTTPS terminates at one trusted reverse proxy; otherwise leave it at `0`.
 
 After setting `SESSION_SECRET`, start the app:
 
@@ -221,9 +231,10 @@ npm start
 ```
 
 The server connects to MongoDB before listening. If the connection fails, it exits
-with an error instead of accepting requests without storage. startup waits also for unique email index and session expiry index Startup also waits
+with an error instead of accepting requests without storage. Startup also waits for the unique email index and session expiry index.
 
 The `prestart` script builds `public/styles.css` with the locally installed Tailwind CLI before starting Express.
+Install development dependencies as well, since they include the Tailwind CLI.
 
 ### 3. Open the application
 
@@ -240,6 +251,8 @@ Use the port from `.env` if you changed `PORT`. The `/` route only displays the 
 - `repositories/spacesRepository.js`: reads, creates, updates, and deletes records.
 
 The schema requires `name`, `location`, and `noiseLevel` strings, as well as an `owner` field that references the authenticated user's MongoDB ID. It also stores `groupFriendly` (boolean, default `false`) and optional `capacity` (number). MongoDB supplies `_id`; Mongoose supplies `createdAt` and `updatedAt`.
+
+The unused `isAvailable` field has been removed from the schema and accepted write fields; listings do not track live availability.
 
 | Repository method | Result |
 |---|---|
@@ -283,6 +296,8 @@ npm run test:node
 ```
 
 The integration tests need a local `mongod` executable on `PATH`. If it is installed elsewhere, set `MONGOD_BINARY` to its full path. They start a temporary MongoDB instance on a free port, use a temporary data directory, and clean it up afterward. They do not use the application's `MONGODB_URI` or require a MongoDB server to be running beforehand. These tests check the same ID through create, list, find, update, and delete, as well as invalid IDs, partial updates, and protected fields. Authentication tests also verify password hashing, signup role protection, admin provisioning, MongoDB sessions, login/logout, and the public health route.
+
+Set `MONGOD_BINARY` in the shell, for example `MONGOD_BINARY=/full/path/to/mongod npm run test:node`; these tests do not load `.env`. Sprint 5 tests also cover the removal of `isAvailable`, HTMX capacity submission, and owner/admin Delete controls and permissions.
 
 ### Sprint 4: User accounts and authentication (Alex)
 
@@ -343,8 +358,7 @@ MongoDB automatically removes expired session records through a TTL index.
 
 Session middleware is mounted before the `/spaces` routes so the team's
 `requireLogin` middleware and service authorization checks can use these fields.
-This change supplies authentication; applying access rules to study-space routes
-remains with that authorization work.
+POST requires login; PATCH and DELETE additionally require the listing owner or an admin.
 
 #### Creating an admin securely
 
@@ -405,7 +419,7 @@ Unauthenticated requests to protected routes receive HTTP 401, while authenticat
 ### MongoDB Persistence
 
 1. Run `dc-up mongo`, then `npm start`.
-2. Open `/spaces` and add a study space with a recognizable name.
+2. Sign in, open `/spaces`, and add a study space with a recognizable name.
 3. Stop the app with Ctrl+C, leave MongoDB running, and run `npm start` again.
 4. Reload `/spaces`. The saved space should still be listed.
 
@@ -415,7 +429,7 @@ Use `npm run test:node` to verify the repository's per-record ID operations.
 
 HTMX is loaded from a pinned CDN URL, so the browser needs internet access to load it.
 
-1. Open `/spaces` and the browser's developer tools Network tab.
+1. Sign in, then open `/spaces` and the browser's developer tools Network tab.
 2. Submit an empty form. A POST should return `400` with an HTML error partial, and the error should appear below the form.
 3. Enter a name, location, and noise level, then submit again. Try the group-friendly checkbox both checked and unchecked.
 4. The POST should include `HX-Request: true` and return `201` with one `<li>` HTML partial. The new space should appear first and the form should reset without a new page request.
@@ -447,9 +461,10 @@ Use the browser's responsive viewport tool to check `/spaces` at these widths:
 
 The list and detail pages passed tab order, form-label, and 4.5:1 contrast checks, including button hover. The fixes strengthen faint focus outlines, prevent focus loss during HTMX submissions and keep the error alert in place across swaps.
 
-1. Open `/spaces`. Use Tab and Shift+Tab to check the focus outline, and Space to toggle Group friendly.
+1. Sign in and open `/spaces`. Use Tab and Shift+Tab to check the focus outline, and Space to toggle Group friendly.
 2. Submit with Space on **Add study space** while the form is blank, then fill it in and submit with Enter. Check that focus stays on the button through both responses. The first shows an error and the second adds a result.
 3. Tab to the new result and press Enter. Use the **Back to study spaces** link to return by keyboard.
+4. As the owner or an admin, use a listing's Delete button. Cancel once, then confirm deletion. Check that the card disappears and focus moves to an adjacent listing link or the Add study space button.
 
 ## Development Workflow
 
