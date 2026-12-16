@@ -4,3 +4,5 @@ Sprint 2: Used AI only for mongoose installation assistance and only for syntax 
 Sprint 3: No AI was used.
 ## Sprint 4
 Asked AI to help me understand why defualting to a member isnt enough, and needing to prevent users from choosing admin when starting up, and understanding how login stores authenticated User IDs and roles. and how to retreieve user fields and repos to create and retrieve accounts.
+## Sprint 5
+Asked AI to help me with grammar and spelling adjustments in terms of README updates.
